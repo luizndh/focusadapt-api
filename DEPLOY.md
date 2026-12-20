@@ -1,6 +1,37 @@
 # Guia de Implantação em Servidor — FocusAdapt API
 
-Este guia explica passo a passo como subir o backend compilado do **FocusAdapt** em um servidor (Linux ou Windows), incluindo banco de dados PostgreSQL, variáveis de ambiente e validação pós-deploy.
+Este guia explica passo a passo como gerar o pacote compilado (caso esteja com o código-fonte) e subir o backend do **FocusAdapt** em um servidor (Linux ou Windows), incluindo banco de dados PostgreSQL, variáveis de ambiente e validação pós-deploy.
+
+---
+
+## 0. Gerando o pacote compilado (`.zip`) — opcional
+
+> **Se você já recebeu o arquivo `focusadapt-api-release.zip` pronto, pule direto para a Seção 1.**
+
+Para compilar o projeto a partir do repositório e gerar o pacote pronto para envio/implantação:
+
+1. **Pré-requisitos na máquina de build:**
+   - **Java 21 JDK** instalado (`java -version`);
+   - Repositório clonado (o Maven Wrapper `./mvnw` já está incluído, não precisa instalar Maven manualmente).
+
+2. Acesse a pasta do backend (`focus_adapt_api/`) e execute o script de empacotamento:
+
+   - **Windows (PowerShell):**
+     ```powershell
+     .\package-release.ps1
+     ```
+     *(Se o PowerShell bloquear a execução de scripts, use `powershell -ExecutionPolicy Bypass -File .\package-release.ps1`.)*
+
+   - **Linux / macOS:**
+     ```bash
+     chmod +x package-release.sh
+     ./package-release.sh
+     ```
+
+3. O script compila o `.jar` executável (`mvnw clean package -DskipTests`), reúne todos os arquivos necessários (sem incluir `.env` com segredos) e gera o pacote em:
+   ```text
+   focus_adapt_api/dist/focusadapt-api-release.zip
+   ```
 
 ---
 
@@ -38,13 +69,19 @@ Além disso, em ambos os casos é necessário ter uma **chave da API Google Gemi
 
 ## 3. Configuração das variáveis de ambiente (`.env`)
 
-1. Extraia o arquivo ZIP no diretório desejado do servidor (por exemplo, `/opt/focusadapt`):
+1. Extraia o arquivo ZIP no diretório desejado do servidor (por exemplo, `/opt/focusadapt` no Linux ou `C:\focusadapt` no Windows):
 
-   ```bash
-   mkdir -p /opt/focusadapt
-   unzip focusadapt-api-release.zip -d /opt/focusadapt
-   cd /opt/focusadapt
-   ```
+   - **Linux / macOS:**
+     ```bash
+     mkdir -p /opt/focusadapt
+     unzip focusadapt-api-release.zip -d /opt/focusadapt
+     cd /opt/focusadapt
+     ```
+   - **Windows (PowerShell):**
+     ```powershell
+     Expand-Archive -Path .\focusadapt-api-release.zip -DestinationPath C:\focusadapt
+     cd C:\focusadapt
+     ```
 
 2. Crie o arquivo `.env` a partir do modelo:
 
@@ -172,11 +209,12 @@ sudo journalctl -u focusadapt-api -f
 
 ## 5. Verificação pós-deploy
 
-Com a API iniciada, valide os endpoints públicos:
+Com a API iniciada, valide os endpoints públicos (no **Windows PowerShell**, use `curl.exe` no lugar de `curl`, pois `curl` é um alias de `Invoke-WebRequest`):
 
 1. **Saúde da aplicação (Health Check):**
    ```bash
    curl http://localhost:8080/api/actuator/health
+   # Windows PowerShell: curl.exe http://localhost:8080/api/actuator/health
    ```
    Resposta esperada:
    ```json
@@ -186,6 +224,7 @@ Com a API iniciada, valide os endpoints públicos:
 2. **Servimento dos ícones de badges:**
    ```bash
    curl -I http://localhost:8080/api/badge-icons/study-plan-1.png
+   # Windows PowerShell: curl.exe -I http://localhost:8080/api/badge-icons/study-plan-1.png
    ```
    Resposta esperada: `HTTP/1.1 200` com `Content-Type: image/png`.
 
@@ -197,17 +236,12 @@ Com a API iniciada, valide os endpoints públicos:
 ---
 
 
-## 6. (Referência) Subindo a partir do código-fonte
+## 6. (Referência) Subindo direto do código-fonte com Docker
 
-Caso deseje compilar e subir diretamente a partir do repositório Git:
+Caso deseje compilar a imagem Docker e subir diretamente a partir do repositório Git (sem usar o ZIP da Seção 0):
 
 ```bash
 cp .env.prod.example .env.prod
 # edite .env.prod com as credenciais reais
 docker compose --env-file .env.prod -f compose.prod.yaml up -d --build
 ```
-
-Para gerar novamente o ZIP compilado (`dist/focusadapt-api-release.zip`):
-
-- **Windows (PowerShell):** `.\package-release.ps1`
-- **Linux / macOS:** `./package-release.sh`
