@@ -1,0 +1,64 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: focusadapt-db-prod
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: ${DB_NAME:-focusadapt}
+      POSTGRES_USER: ${DB_USER:-focusadapt_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pgdata_prod:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-focusadapt_user} -d ${DB_NAME:-focusadapt}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - focusadapt-network
+
+  api:
+    image: eclipse-temurin:21-jre-jammy
+    container_name: focusadapt-api-prod
+    working_dir: /app
+    env_file:
+      - .env
+    ports:
+      - "${PORT:-8080}:${PORT:-8080}"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      PORT: ${PORT:-8080}
+      DB_HOST: ${DB_HOST:-postgres}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_NAME: ${DB_NAME:-focusadapt}
+      DB_USER: ${DB_USER:-focusadapt_user}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      BADGE_ICONS_PATH: /app/badge-icons/
+    volumes:
+      - ./app.jar:/app/app.jar:ro
+      - ./badge-icons:/app/badge-icons:ro
+    command:
+      - java
+      - -XX:+UseContainerSupport
+      - -XX:MaxRAMPercentage=75.0
+      - -XX:+UseG1GC
+      - -jar
+      - /app/app.jar
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - focusadapt-network
+
+volumes:
+  pgdata_prod:
+    name: focusadapt_postgres_prod
+
+networks:
+  focusadapt-network:
+    driver: bridge
